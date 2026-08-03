@@ -7,7 +7,21 @@ name = "matsci-core"
 version = "0.1.0"
 description = "Shared calculation library for the materials science toolbox"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "pycalphad>=0.10",
+]
+
+[project.optional-dependencies]
+# GUI dependencies — not needed to use matsci_core as a library on its own
+# (e.g. in a notebook), only when running the DearPyGui-based tools.
+gui = [
+    "dearpygui>=1.10",
+]
+# 3D rendering dependencies — for the future crystal structure tool.
+3d = [
+    "pyside6>=6.5",
+    "pyvista>=0.43",
+]
 
 [tool.setuptools.packages.find]
 include = ["matsci_core*"]
