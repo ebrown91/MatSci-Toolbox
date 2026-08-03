@@ -1,0 +1,19 @@
+# Normalize all text files to LF in the repository,
+# regardless of what line endings your OS/editor uses locally.
+* text=auto eol=lf
+
+# Explicitly treat these as text (safe to normalize)
+*.py text
+*.md text
+*.toml text
+*.txt text
+*.json text
+*.cfg text
+*.ini text
+
+# Binary files — never touch these
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.pyc binary
