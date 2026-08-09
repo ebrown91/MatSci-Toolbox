@@ -12,6 +12,7 @@ data renders correctly. Swap this for a proper system/TDB picker later
 
 import dearpygui.dearpygui as dpg
 from matsci_core.phase_diagrams import calphad
+from matsci_core.mechanical_props import estimator
 
 # --- hardcoded system (temporary) -------------------------------------------------
 TDB_PATH = "Materials/Lib/site-packages/pycalphad/tests/databases/alzn_mey.tdb"
@@ -36,14 +37,25 @@ def load_diagram_data():
 ZPF_REGIONS = None
 DBF =None  
 
-def update_phase_region(sender, app_data, user_data):
-    composition = dpg.get_value("composition_slider")
-    temperature = dpg.get_value("temperature_slider")
-
+def update_phase_region_for_point(composition, temperature):
     region = calphad.get_phase_region_from_regions(ZPF_REGIONS, composition, temperature)
+
     if region.phases:
         fraction_str = ", ".join(f"{p}: {region.phase_fractions[p]:.2f}" for p in region.phases)
-        dpg.set_value("phase_region_readout", f"Phase region: {fraction_str}")
+
+        est = estimator.estimate_properties(region.phase_fractions)
+        if est.missing_data_for:
+            prop_str = f"(no property data for: {', '.join(est.missing_data_for)})"
+        else:
+            prop_str = (
+                f"density={est.density_g_cm3:.2f} g/cm3, "
+                f"hardness~{est.hardness_hv:.0f} HV, "
+                f"E~{est.elastic_modulus_gpa:.0f} GPa "
+                f"(equilibrium estimate)"
+            )
+                    
+
+        dpg.set_value("phase_region_readout", f"Phase region: {fraction_str}  |  {prop_str}")
     else:
         dpg.set_value("phase_region_readout", "Phase region: (none found)")
 
@@ -58,6 +70,11 @@ def update_phase_region(sender, app_data, user_data):
             dpg.set_value("tie_line_series", [[], []])
     else:
         dpg.set_value("tie_line_series", [[], []])
+
+def update_phase_region(sender, app_data, user_data):
+    composition = dpg.get_value("composition_slider")
+    temperature = dpg.get_value("temperature_slider")
+    update_phase_region_for_point(composition, temperature)
 
 
 
