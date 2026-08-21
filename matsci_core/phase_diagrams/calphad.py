@@ -64,7 +64,9 @@ def compute_zpf_regions(
         v.X(element): (X_min, X_max, composition_step),
     }
 
-    strategy = BinaryStrategy(database, components, phases=phases, conditions=conds)
+    mapping_components = list(components)+ ["VA"]
+
+    strategy = BinaryStrategy(database, mapping_components, phases=phases, conditions=conds)
     strategy.do_map()
 
     return strategy.get_tieline_data(v.X(element), v.T)
@@ -332,6 +334,61 @@ def compare_phase_region_methods(
         "phase_errors_pct": phase_errors_pct,
         "max_error_pct": max_error_pct,
     }
+
+def estimate_temperature_range(
+    database,
+    components: tuple[str, str],
+    phases: list[str] = None,
+    coarse_temperature_range: tuple[float, float] = (250, 3000),
+    coarse_temperature_step: int = 25,
+    composition_step: float = 0.1,
+    margin_kelvin: float = 30,
+) -> tuple[float, float]:
+    """
+    Estimate a sensible temperature range for a binary system by running a
+    coarse, low-resolution mapping pass over a wide range, then tightening
+    to just above/below where the diagram's boundary curves actually fall.
+
+    NOT exact — the coarse resolution can miss narrow features, and the
+    result is meant as a starting point (auto-filled into the temp range
+    inputs), not a guaranteed-correct bound. The user can still adjust
+    it manually before generating the real diagram.
+    """
+    from pycalphad import variables as v
+    from pycalphad.mapping import BinaryStrategy
+
+    element = components[0]
+    T_min, T_max = coarse_temperature_range
+
+    conds = {
+        v.N: 1,
+        v.P: 101325,
+        v.T: (T_min, T_max, coarse_temperature_step),
+        v.X(element): (0.0, 1.0, composition_step),
+    }
+
+    mapping_components = list(components)+ ["VA"]
+    strategy = BinaryStrategy(database, mapping_components, phases=phases, conditions=conds)
+    strategy.do_map()
+    zpf_data = strategy.get_tieline_data(v.X(element), v.T)
+
+    all_temps = []
+    for region in zpf_data:
+        for phase_data in region.data:
+            all_temps.extend(phase_data.y.tolist())
+
+    if not all_temps:
+        # mapping found nothing at all in the coarse range — fall back
+        # to the original wide range rather than returning garbage
+        return coarse_temperature_range
+
+    observed_min = min(all_temps)
+    observed_max = max(all_temps)
+
+    return (
+        max(coarse_temperature_range[0], observed_min - margin_kelvin),
+        min(coarse_temperature_range[1], observed_max + margin_kelvin),
+    )
 
 ############################ TEST SECTION ######################
 '''

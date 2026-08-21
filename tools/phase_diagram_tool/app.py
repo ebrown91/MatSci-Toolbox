@@ -26,6 +26,7 @@ COMPONENTS = None
 TEMPERATURE_RANGE = (300, 1000)
 COMPOSITION_RANGE = (0.0, 1.0)
 
+
 def get_element_list(dbf) -> list[str]:
     """
     Extract a clean list of real elements from a pycalphad Database,
@@ -68,6 +69,27 @@ def on_tdb_file_selected(sender, app_data, user_data):
     dpg.set_value("load_status", f"Loaded {len(elements)} elements. Choose components and generate.")
     dpg.configure_item("generate_button", enabled=True)
  
+def on_autodetect_range(sender, app_data, user_data):
+    dbf = dpg.get_item_user_data("generate_button")
+    comp_a = dpg.get_value("component_a_combo")
+    comp_b = dpg.get_value("component_b_combo")
+
+    if dbf is None or comp_a == comp_b:
+        dpg.set_value("load_status", "Load a TDB and pick two different components first.")
+        return
+
+    dpg.set_value("load_status", "Estimating temperature range (coarse scan)...")
+
+    try:
+        t_min, t_max = calphad.estimate_temperature_range(dbf, (comp_a, comp_b))
+    except Exception as e:
+        dpg.set_value("load_status", f"Auto-detect failed: {e}")
+        return
+
+    dpg.set_value("temp_min_input", int(t_min))
+    dpg.set_value("temp_max_input", int(t_max))
+    dpg.set_value("load_status", f"Estimated range: {t_min:.0f}-{t_max:.0f} K. Adjust if needed, then Generate.")
+
  
 def open_tdb_file_dialog(sender, app_data, user_data):
     dpg.show_item("tdb_file_dialog")
@@ -237,6 +259,8 @@ def build_ui():
 
             dpg.add_text("to")
             dpg.add_input_int(tag="temp_max_input", default_value =1000, width = 100, min_value=0)
+            dpg.add_button(label="Auto-detect Range", callback=on_autodetect_range) 
+            
 
         dpg.add_button(label="Generate Diagram",tag="generate_button",callback=on_generate_diagram,enabled=False)
         dpg.add_text("Load a TDB file to begin.",tag="load_status")
